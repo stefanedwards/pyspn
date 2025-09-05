@@ -1,0 +1,17 @@
+[project]
+name = "PySPN"
+version = "2.0.0"
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.coverage.run]
+branch = true
+include = ["src/*"]
+command_line = "-m unittest discover -s tests/"
+source = ["."]
+
+[tool.coverage.lcov]
+output = "lcov.info"
+
+
