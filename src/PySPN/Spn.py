@@ -1,14 +1,24 @@
 from __future__ import annotations
-from typing import List, Dict
+from typing import List, Dict, Generator
 from types import NoneType
+from datetime import datetime, time, timedelta
+import numpy as np
+import warnings
 from PySPN import Arc,InhibitoryArc,Transition,Place
+from PySPN.Aux import *
 
 class Spn(object):
     """A SPN model object"""
     
-    def __init__(self):
+    places: Dict[str, Place]
+    transitions: Dict[str, Transition]
+
+    _rng = np.random.default_rng()
+
+    def __init__(self, start_time : int | float = 0):
         self.places = { }
-        self.transitions = { }
+        self.transitionss = { }
+        self.current_time = start_time
 
     def add(self, *args) -> Spn:
         """Adds places or transitions to the network.
@@ -98,6 +108,34 @@ class Spn(object):
                         self.add(nested_arg, args[i+1], args[i+2])
                     except IndexError:
                         self.add(nested_arg, args[i+1])
+
+    def simulate(self, duration : timedelta | float | int):
+        duration = make_timedelta(duration, self.time_is)
+
+        starting_time = self.current_time
+        while self.current_time < (starting_time + duration):
+            transitions = list(self._find_enabled_transitions)
+            hazards = list(self._get_hazards(transitions))
+            if len(hazards) == 0:
+                warnings.warn(UserWarning("No transitions are enabled! Simulation stopping..."))
+                break
+            next_time = self._rng.exponential(np.sum(hazards))
+            next_transition: Transition = self._rng.choice(transitions, p = hazards)
+            next_transition.fire_transition(self)
+            starting_time += next_time
+                    
+
+    def _find_enabled_transitions(self) -> Generator[Transition]:
+        for t in self.transitions.values():
+            if t.is_enabled(self):
+                yield t
+    
+    def _get_hazards(self, transitions: Generator[Transition]) -> Generator[float]:
+        for t in self._find_enabled_transitions():
+            yield t.hazard(self)
+    
+
+
 
 
 

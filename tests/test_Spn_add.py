@@ -2,6 +2,15 @@ import pytest
 import re
 from PySPN import Arc, Transition, Place, InhibitoryArc, Spn
 
+def test_add_bads():
+    spn = Spn()
+    spn.add()  # Does nothing
+
+    with pytest.raises(ValueError) as ex_info:
+        spn.add(9)
+    assert ex_info.match(re.escape("Cannot add <class 'int'>-type object to Petri net."))
+
+
 def test_add_place():
     spn = Spn()
     p = Place("1")
@@ -89,7 +98,7 @@ def test_add_transition_place_transition():
     assert list(t1.outgoing_arcs.keys())[0] is p1
     assert list(t2.incoming_arcs.keys())[0] is p1
 
-## Setgs
+## Sets ----------------------------------------
 def test_add_set():
     spn = Spn()
     s = (Place("p1"), Place("p2"))

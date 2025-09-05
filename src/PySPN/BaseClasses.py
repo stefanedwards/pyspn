@@ -20,7 +20,7 @@ class Arc(object):
     def enables_transition(self,
                            place: Place, 
                            transition: Transition,
-                           spn: Spn | NoneType = None) -> bool:
+                           spn: Spn | NoneType = None) -> bool: # type: ignore
         """
         Returns True if `place` has tokens required by `transition`.
         
@@ -52,7 +52,7 @@ class InhibitoryArc(object):
     def enables_transition(self,
                            place: Place, 
                            transition: Transition,
-                           spn: Spn | NoneType = None) -> bool:
+                           spn: Spn | NoneType = None) -> bool: # type: ignore
         """
         Returns True if `place` has tokens required by `n`, depending
         on `comp`..
@@ -124,7 +124,7 @@ class Place(object):
             return
         elif n < 0:
             raise ValueError("`n` should not be negative.")
-        elif n < self.token_count():
+        elif n > self.token_count():
             #TODO: What to do, if we attempt to pop more tokens than at place?
             raise ValueError(f"Requested more tokens from P({self.id}) than currently holding ({self.token_count()}).")
         
@@ -150,11 +150,12 @@ class Transition(object):
 
     _is_enabled: bool = True
     n_fired: int = 0
+    weight: float
     
     def __init__(self, 
                  id: str, 
                  label: None | str = None,
-                 weight: int = 1):
+                 weight: float = 1):
         self.id = id
         self.label = label or id
         self.weight = weight
@@ -178,7 +179,7 @@ class Transition(object):
         self._is_enabled = False
         return self
 
-    def is_enabled(self, spn: Spn | NoneType = None):
+    def is_enabled(self, spn: Spn | NoneType = None): # type: ignore
         """
         Checks whether the transition, with all its incoming and conditional arcs,
         and own state, is enabled to fire.
@@ -194,7 +195,9 @@ class Transition(object):
                 return False
         return True
     
-    def register_incoming(self, place: Place, arc: Arc) -> Transition:
+    def register_incoming(self, place: Place, arc: Arc | NoneType = None) -> Transition:
+        if arc is None:
+            arc = Arc()
         if isinstance(arc, InhibitoryArc):
             self.register_conditional(place = place, arc = arc)
             return self
@@ -203,19 +206,37 @@ class Transition(object):
         self.incoming_arcs[place] = arc
         return self
     
-    def register_outgoing(self, place: Place, arc: Arc) -> Transition:
+    def register_outgoing(self, place: Place, arc: Arc | NoneType = None) -> Transition:
+        if arc is None:
+            arc = Arc()
         if place.id in (x.id for x in self.outgoing_arcs.keys()):
             raise UserWarning(f"Replacing arc from T({self.id}) to P({place.id}).")
         self.outgoing_arcs[place] = arc
         return self
     
-    def register_conditional(self, place: Place, arc: Arc) -> Transition:
+    def register_conditional(self, place: Place, arc: Arc | NoneType = None) -> Transition:
+        if arc is None:
+            arc = InhibitoryArc()
         if place.id in (x.id for x in self.conditional_arcs.keys()):
             raise UserWarning(f"Replacing conditional arc from P({place.id}) to T({self.id}).")
         self.conditional_arcs[place] = arc
         return self
     
-    def fire_transition(self, spn: Spn | NoneType = None) -> NoneType:
+    def hazard(self, spn: Spn | NoneType = None) -> float:
+        """
+        Calculates the hazard of this transition firing, given the current state.
+        """
+        return self.weight
+    
+    def fire_transition(self, spn: Spn | NoneType = None) -> NoneType: # type: ignore
+        """
+        Forces a transition to fire, collecting tokens from incoming arcs and positioning 
+        them along outgoing arcs.
+
+        Note:
+        Does not check if the transition is enabled. May result in invalid states if
+        removing more tokens than a place holds.
+        """
         ## Collect incoming tokens
         tokens_int = 0
         tokens_list = [ ]
@@ -238,6 +259,8 @@ class Transition(object):
             else:
                 p.push_tokens(tokens_list[i:j])
             i = j
+        
+        self.n_fired += 1
         
 
             

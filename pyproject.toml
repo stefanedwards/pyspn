@@ -1,6 +1,11 @@
 [project]
 name = "PySPN"
 version = "2.0.0"
+dependencies = [
+    "numpy~=2.3.2",
+    "graphviz~=0.20.1",
+    "scipy~=1.16.1"
+]
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -14,4 +19,7 @@ source = ["."]
 [tool.coverage.lcov]
 output = "lcov.info"
 
-
+[tool.pytest.ini_options]
+#addopts = --ignore=__init__.py 
+#addopts = "--ignore-glob=/components/*"
+addopts = "--cov-report lcov:lcov.info"
