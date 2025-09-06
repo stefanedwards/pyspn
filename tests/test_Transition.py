@@ -55,7 +55,61 @@ def test_move_token_object():
 
 
 
+# Test settings guard functions ---==========================================---
+def call_guard_function(t):
+    return t._guard_function(spn='SPN',t='T')
 
+def test_gf_none():
+    t = Transition('')
+    def xx(t):
+        return t
+    t.set_guard_function(xx)
+    assert call_guard_function(t) == 'T'
+    t.set_guard_function(None)
+    assert call_guard_function(t)
 
+def test_gf_empty():
+    t = Transition('')
+    s = "Hello, friend"
+    def xx():
+        return s
+    t.set_guard_function(xx)
+    assert call_guard_function(t) == "Hello, friend"
+    s = "new global value"
+    assert call_guard_function(t) == s
 
+def test_gf_both():
+    t = Transition('')
+    def xx(t,spn):
+        return (spn,t)
+    t.set_guard_function(xx)
+    assert call_guard_function(t) == ('SPN','T')
+    ## Redefining method also works
+    def xx(spn,t):
+        return (spn,t,"NEW!")
+    t.set_guard_function(xx)
+    assert call_guard_function(t) == ('SPN','T',"NEW!")
 
+def test_gf_t():
+    t = Transition('')
+    def xx(t):
+        return ("A", t)
+    t.set_guard_function(xx)
+    assert call_guard_function(t) == ('A','T')
+
+def test_gf_spn():
+    t = Transition('')
+    def xx(spn):
+        return ("A", spn)
+    t.set_guard_function(xx)
+    assert call_guard_function(t) == ('A','SPN')
+
+def test_gf_superfluous():
+    t = Transition('')
+    def xx(t, woops):
+        return ("A", t)
+    t.set_guard_function(xx)
+    with pytest.raises(TypeError):
+        call_guard_function(t)
+    
+    

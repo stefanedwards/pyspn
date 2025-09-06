@@ -1,4 +1,6 @@
 from __future__ import annotations
+from collections.abc import Callable
+import inspect
 from typing import List, Dict
 from types import NoneType
 
@@ -148,17 +150,34 @@ class Transition(object):
     outgoing_arcs: Dict[Place, Arc]
     conditional_arcs: Dict[Place, Arc]
 
-    _is_enabled: bool = True
     n_fired: int = 0
     weight: float
+    check_incoming: bool
+
+    _is_enabled: bool = True
+    _guard_function: Callable[[Transition, Spn], bool] | NoneType = lambda t, spn: True # type: ignore
     
     def __init__(self, 
                  id: str, 
                  label: None | str = None,
-                 weight: float = 1):
-        self.id = id
-        self.label = label or id
-        self.weight = weight
+                 weight: float = 1,
+                 check_incoming: bool = True):
+        """
+        Initializes a base Transition object.
+
+        Args:
+            id (str): The transition's id.
+            label (str): An alternate label for displaying; defaults to `id`.
+            weight (float): A proportional weight for increasing the chance
+                of the transition's firing.
+            check_incoming (bool): When True (default), checks that all incoming
+                places has tokens required for this transition.
+        """
+        self.id = str(id)
+        self.label = str(label) if label else self.id        
+        self.weight = float(weight)
+        self.check_incoming = bool(check_incoming)
+
         self.incoming_arcs = { }
         self.outgoing_arcs = { }
         self.conditional_arcs = { }
@@ -178,6 +197,36 @@ class Transition(object):
         """
         self._is_enabled = False
         return self
+    
+    def set_guard_function(self, fn: Callable[..., bool] | NoneType = None):
+        """
+        Sets an optional guard function for the transition.
+
+        Args:
+            fn: Either `None` to remove a guard function, or a callabe function.
+                The function may accepts the following arguments:
+                - `spn`: The local SPN object
+                - `t`: The transition itself. Places and arcs are accessible
+                    via this object.
+                
+                The guard function's return value must evaluate to True to enable
+                the transition.
+        """
+        if fn is None:
+            self._guard_function = lambda t,spn: True
+            return
+        
+        # build wrapper around passed function that accepts all arguments
+        parameters = list(inspect.signature(fn).parameters.keys())
+        if len(parameters) == 0:
+            self._guard_function = lambda t,spn: fn()
+        elif 'spn' in parameters and 't' in parameters:
+            self._guard_function = lambda t,spn: fn(spn = spn, t = t)
+        elif 't' in parameters:
+            self._guard_function = lambda t,spn: fn(t = t)
+        elif 'spn' in parameters:
+            self._guard_function = lambda t,spn: fn(spn = spn)
+
 
     def is_enabled(self, spn: Spn | NoneType = None): # type: ignore
         """
@@ -186,10 +235,14 @@ class Transition(object):
         """
         if self._is_enabled == False:
             return False
+        
+        if not self._guard_function(spn):
+            return False
 
-        for p,a in self.incoming_arcs.items():
-            if a.enables_transition(place=p, transition=self, spn=spn) == False:
-                return False        
+        if self.check_incoming:
+            for p,a in self.incoming_arcs.items():
+                if a.enables_transition(place=p, transition=self, spn=spn) == False:
+                    return False
         for p,a in self.conditional_arcs.items():
             if a.enables_transition(place=p, transition=self, spn=spn) == False:
                 return False
@@ -222,7 +275,7 @@ class Transition(object):
         self.conditional_arcs[place] = arc
         return self
     
-    def hazard(self, spn: Spn | NoneType = None) -> float:
+    def hazard(self, spn: Spn | NoneType = None) -> float: # type: ignore
         """
         Calculates the hazard of this transition firing, given the current state.
         """

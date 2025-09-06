@@ -5,7 +5,6 @@ from datetime import datetime, time, timedelta
 import numpy as np
 import warnings
 from PySPN import Arc,InhibitoryArc,Transition,Place
-from PySPN.Aux import *
 
 class Spn(object):
     """A SPN model object"""
@@ -17,7 +16,7 @@ class Spn(object):
 
     def __init__(self, start_time : int | float = 0):
         self.places = { }
-        self.transitionss = { }
+        self.transitions = { }
         self.current_time = start_time
 
     def add(self, *args) -> Spn:
@@ -109,20 +108,21 @@ class Spn(object):
                     except IndexError:
                         self.add(nested_arg, args[i+1])
 
-    def simulate(self, duration : timedelta | float | int):
-        duration = make_timedelta(duration, self.time_is)
-
+    def simulate(self, duration : float | int):
         starting_time = self.current_time
         while self.current_time < (starting_time + duration):
-            transitions = list(self._find_enabled_transitions)
+            transitions = list(self._find_enabled_transitions())
             hazards = list(self._get_hazards(transitions))
             if len(hazards) == 0:
                 warnings.warn(UserWarning("No transitions are enabled! Simulation stopping..."))
                 break
-            next_time = self._rng.exponential(np.sum(hazards))
+            if all((float(x) == 1.00 for x in hazards)):
+                next_time = 1
+            else:
+                next_time = self._rng.exponential(np.sum(hazards))
             next_transition: Transition = self._rng.choice(transitions, p = hazards)
             next_transition.fire_transition(self)
-            starting_time += next_time
+            self.current_time += next_time
                     
 
     def _find_enabled_transitions(self) -> Generator[Transition]:
