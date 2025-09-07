@@ -18,6 +18,9 @@ class Arc(object):
             multiplicity (int): Number of tokens at place to move / require.
         """
         self.multiplicity = multiplicity
+    
+    def __repr__(self):
+        return f"{type(self).__name__}({self.multiplicity})"
 
     def enables_transition(self,
                            place: Place, 
@@ -32,7 +35,7 @@ class Arc(object):
         """
         return self.multiplicity <= place.token_count()
     
-class InhibitoryArc(object):
+class InhibitoryArc(Arc):
     """
     Simple inhibitory arc.
     """
@@ -93,6 +96,9 @@ class Place(object):
         self.id = id
         self.label = label or id
         self.tokens = tokens
+
+    def __repr__(self):
+        return f"{type(self).__name__}({self.label})"
     
     def token_count(self):
         if isinstance(self.tokens, int):
@@ -156,31 +162,58 @@ class Transition(object):
 
     _is_enabled: bool = True
     _guard_function: Callable[[Transition, Spn], bool] | NoneType = lambda t, spn: True # type: ignore
+    _firing_rate: float
     
     def __init__(self, 
                  id: str, 
                  label: None | str = None,
-                 weight: float = 1,
+                 weight: float = 1.0,
+                 firing_rate: float = 1.0,
                  check_incoming: bool = True):
         """
         Initializes a base Transition object.
+
+        The base Transition class is by itself a non-stochastic Transition with
+        a constant size firing rate (= size of time step).
 
         Args:
             id (str): The transition's id.
             label (str): An alternate label for displaying; defaults to `id`.
             weight (float): A proportional weight for increasing the chance
                 of the transition's firing.
+            firing_rate (float): The rate of firing. Stepsize is `1/firing_rate`.
+                For instantaneous firing, set to `float('inf')`.
             check_incoming (bool): When True (default), checks that all incoming
                 places has tokens required for this transition.
         """
         self.id = str(id)
         self.label = str(label) if label else self.id        
         self.weight = float(weight)
+        self._firing_rate = float(firing_rate)
         self.check_incoming = bool(check_incoming)
 
         self.incoming_arcs = { }
         self.outgoing_arcs = { }
         self.conditional_arcs = { }
+        self.places = _PlaceCollection(
+            incoming=self.incoming_arcs,
+            outgoing=self.outgoing_arcs,
+            condition=self.conditional_arcs)
+    
+    def hazard(self, spn: Spn | NoneType = None) -> float: # type: ignore
+        """
+        Calculates the hazard of this transition firing, given the current state.
+        """
+        return self.weight*self._firing_rate
+        
+    def firing_rate(self, h: float, rng: numpy.random._generator.Generator) -> float:
+        """
+        Transition's firing rate, as a function of the sum of hazards.
+        """
+        return 1/self._firing_rate
+    
+    def __repr__(self):
+        return f"{type(self).__name__}({self.label})"
 
     def enable(self) -> Transition:
         """
@@ -275,12 +308,7 @@ class Transition(object):
         self.conditional_arcs[place] = arc
         return self
     
-    def hazard(self, spn: Spn | NoneType = None) -> float: # type: ignore
-        """
-        Calculates the hazard of this transition firing, given the current state.
-        """
-        return self.weight
-    
+
     def fire_transition(self, spn: Spn | NoneType = None) -> NoneType: # type: ignore
         """
         Forces a transition to fire, collecting tokens from incoming arcs and positioning 
@@ -315,10 +343,40 @@ class Transition(object):
         
         self.n_fired += 1
         
+class _PlaceCollection(object):
+    """
+    Private class used by Transaction to allow us to iterate over the union
+    set of Places in incoming, outgoing and conditional.
+    """
+    def __init__(self, incoming, outgoing, condition):
+        self.incoming: Dict[str, Place] = incoming
+        self.outgoing: Dict[str, Place] = outgoing
+        self.condition: Dict[str, Place] = condition
+    
+    def keys(self):
+        inc = set(self.incoming.keys())
+        out = set(self.outgoing.keys())
+        con = set(self.condition.keys())
 
+        for k in inc:
+            yield k
+        for k in out.difference(inc):
+            yield k
+        for k in con.difference(out).difference(inc):
+            yield k
+
+    def __iter__(self):
+        inc = set(self.incoming.keys())
+        out = set(self.outgoing.keys())
+        con = set(self.condition.keys())
+
+        for k in inc:
+            yield (k,self.incoming[k])
+        for k in out.difference(inc):
+            yield (k,self.outgoing[k])
+        for k in con.difference(out).difference(inc):
+            yield (k,self.condition[k])
+    
             
         
-        
-
-
-
+    

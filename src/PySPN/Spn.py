@@ -1,23 +1,31 @@
 from __future__ import annotations
-from typing import List, Dict, Generator
+from typing import List, Dict, Generator, Tuple
 from types import NoneType
 from datetime import datetime, time, timedelta
+from itertools import compress
 import numpy as np
+import pandas as pd
 import warnings
 from PySPN import Arc,InhibitoryArc,Transition,Place
+import json
 
 class Spn(object):
     """A SPN model object"""
     
     places: Dict[str, Place]
     transitions: Dict[str, Transition]
-
-    _rng = np.random.default_rng()
+    markings: pd.DataFrame
+    firings: List[str]
+    
+    Rng = np.random.default_rng()
 
     def __init__(self, start_time : int | float = 0):
         self.places = { }
         self.transitions = { }
         self.current_time = start_time
+        self.markings = pd.DataFrame()
+        self.firings = [ ]
+
 
     def add(self, *args) -> Spn:
         """Adds places or transitions to the network.
@@ -107,23 +115,42 @@ class Spn(object):
                         self.add(nested_arg, args[i+1], args[i+2])
                     except IndexError:
                         self.add(nested_arg, args[i+1])
+    def marking(self) -> Generator[str,int|float]:
+        for p in self.places.values():
+            yield (p.id, p.token_count())
 
-    def simulate(self, duration : float | int):
+    def simulate(self, duration : float | int) -> Tuple[List[str], List[Dict[str,float]]]:
         starting_time = self.current_time
+        ts: List[float] = [ self.current_time ]
+        markings: List[Dict[str,float]] = [ dict(self.marking()) ]
+        firings: List[str] = [ ]
+        inf = float("inf")
+
         while self.current_time < (starting_time + duration):
             transitions = list(self._find_enabled_transitions())
             hazards = list(self._get_hazards(transitions))
             if len(hazards) == 0:
                 warnings.warn(UserWarning("No transitions are enabled! Simulation stopping..."))
                 break
-            if all((float(x) == 1.00 for x in hazards)):
-                next_time = 1
+            next_transition: Transition
+            inf_hazards = [x == inf for x in hazards]
+            if any(inf_hazards):
+                next_transition = self.Rng.choice(list(compress(transitions, inf_hazards)))
             else:
-                next_time = self._rng.exponential(np.sum(hazards))
-            next_transition: Transition = self._rng.choice(transitions, p = hazards)
+                next_transition = self.Rng.choice(transitions, p = hazards/np.sum(hazards))
+            next_time = next_transition.firing_rate(h=np.sum(hazards), rng=self.Rng)
             next_transition.fire_transition(self)
+            firings.append(next_transition.id)
             self.current_time += next_time
-                    
+            ts.append(self.current_time)
+            markings.append(dict(self.marking()))
+
+        M = pd.DataFrame(markings)
+        M.insert(0, "timestamp", ts, allow_duplicates=True)
+        self.markings = pd.concat([self.markings, M], ignore_index=True)
+        self.firings.extend(firings)
+        
+        return (firings,M)
 
     def _find_enabled_transitions(self) -> Generator[Transition]:
         for t in self.transitions.values():
@@ -133,14 +160,4 @@ class Spn(object):
     def _get_hazards(self, transitions: Generator[Transition]) -> Generator[float]:
         for t in self._find_enabled_transitions():
             yield t.hazard(self)
-    
 
-
-
-
-
-
-
-        
-    
-    

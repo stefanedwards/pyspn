@@ -53,9 +53,30 @@ def test_move_token_object():
     assert p2.token_count() == 1
     assert p2.tokens[0] is token
 
+# Test hazards and firing rate
+def test_hazard_and_firing_rate_one():
+    t = Transition("", weight=1.0, firing_rate=1.0)
+    assert t.hazard() == 1.0
+    assert t.firing_rate(h=0,rng=None) == 1.0
+
+def test_hazard_and_firing_rate_halfish():
+    t = Transition("", weight=.4, firing_rate=2.0)
+    assert t.hazard() == 0.8
+    assert t.firing_rate(h=0,rng=None) == 0.5
+
+def test_hazard_and_firing_rate_triple():
+    t = Transition("", weight=1.2, firing_rate=0.8)
+    assert t.hazard() == 0.96
+    assert t.firing_rate(h=0,rng=None) == 1.25
+
+def test_hazard_and_firing_instantaneous():
+    t = Transition("", weight=1.0, firing_rate=float("inf"))
+    assert t.hazard() == float("inf")
+    assert t.firing_rate(h=0,rng=None) == 0.0
 
 
-# Test settings guard functions ---==========================================---
+
+# Test settings guard wrapper function ---===================================---
 def call_guard_function(t):
     return t._guard_function(spn='SPN',t='T')
 
