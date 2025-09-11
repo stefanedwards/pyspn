@@ -115,49 +115,14 @@ class Spn(object):
                         self.add(nested_arg, args[i+1], args[i+2])
                     except IndexError:
                         self.add(nested_arg, args[i+1])
+    
     def marking(self) -> Generator[str,int|float]:
         for p in self.places.values():
             yield (p.id, p.token_count())
 
-    def simulate(self, duration : float | int) -> Tuple[List[str], List[Dict[str,float]]]:
-        starting_time = self.current_time
-        ts: List[float] = [ self.current_time ]
-        markings: List[Dict[str,float]] = [ dict(self.marking()) ]
-        firings: List[str] = [ ]
-        inf = float("inf")
-
-        while self.current_time < (starting_time + duration):
-            transitions = list(self._find_enabled_transitions())
-            hazards = list(self._get_hazards(transitions))
-            if len(hazards) == 0:
-                warnings.warn(UserWarning("No transitions are enabled! Simulation stopping..."))
-                break
-            next_transition: Transition
-            inf_hazards = [x == inf for x in hazards]
-            if any(inf_hazards):
-                next_transition = self.Rng.choice(list(compress(transitions, inf_hazards)))
-            else:
-                next_transition = self.Rng.choice(transitions, p = hazards/np.sum(hazards))
-            next_time = next_transition.firing_rate(h=np.sum(hazards), rng=self.Rng)
-            next_transition.fire_transition(self)
-            firings.append(next_transition.id)
-            self.current_time += next_time
-            ts.append(self.current_time)
-            markings.append(dict(self.marking()))
-
-        M = pd.DataFrame(markings)
-        M.insert(0, "timestamp", ts, allow_duplicates=True)
-        self.markings = pd.concat([self.markings, M], ignore_index=True)
-        self.firings.extend(firings)
-        
-        return (firings,M)
-
-    def _find_enabled_transitions(self) -> Generator[Transition]:
+    def get_enabled_transitions(self) -> Generator[Transition]:
         for t in self.transitions.values():
             if t.is_enabled(self):
                 yield t
-    
-    def _get_hazards(self, transitions: Generator[Transition]) -> Generator[float]:
-        for t in self._find_enabled_transitions():
-            yield t.hazard(self)
+
 

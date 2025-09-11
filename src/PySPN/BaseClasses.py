@@ -162,7 +162,7 @@ class Transition(object):
 
     _is_enabled: bool = True
     _guard_function: Callable[[Transition, Spn], bool] | NoneType = lambda t, spn: True # type: ignore
-    _firing_rate: float
+    _firing_rate: float 
     
     def __init__(self, 
                  id: str, 
@@ -206,9 +206,11 @@ class Transition(object):
         """
         return self.weight*self._firing_rate
         
-    def firing_rate(self, h: float, rng: numpy.random._generator.Generator) -> float:
+    def firing_rate(self, h: float, rng: np.random._generator.Generator, spn: Spn) -> float:
         """
         Transition's firing rate, as a function of the sum of hazards.
+        Returns delta-t, the time to the transition happens, respective to the 
+        SPN's current time.
         """
         return 1/self._firing_rate
     
