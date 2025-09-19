@@ -1,8 +1,9 @@
 from __future__ import annotations
 from collections.abc import Callable
 import inspect
-from typing import List, Dict
+from typing import List, Dict, Tuple, Any
 from types import NoneType
+import numpy as np
 
 class Arc(object):
     """
@@ -311,7 +312,7 @@ class Transition(object):
         return self
     
 
-    def fire_transition(self, spn: Spn | NoneType = None) -> NoneType: # type: ignore
+    def fire_transition(self, spn: Spn | NoneType = None) -> Tuple[int, List]: # type: ignore
         """
         Forces a transition to fire, collecting tokens from incoming arcs and positioning 
         them along outgoing arcs.
@@ -319,6 +320,10 @@ class Transition(object):
         Note:
         Does not check if the transition is enabled. May result in invalid states if
         removing more tokens than a place holds.
+
+        Returns:
+            tuple counting the total number of tokens passed through, and a 
+              list of token-objects.
         """
         ## Collect incoming tokens
         tokens_int = 0
@@ -344,6 +349,8 @@ class Transition(object):
             i = j
         
         self.n_fired += 1
+
+        return (max(tokens_int, i), tokens_list)
         
 class _PlaceCollection(object):
     """

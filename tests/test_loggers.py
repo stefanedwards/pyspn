@@ -1,8 +1,10 @@
 import pytest
-from PySPN import Spn, Transition
-from PySPN.loggers import MarkingLogger
+import tempfile
 import pandas as pd
 from pandas.testing import assert_frame_equal
+
+from PySPN import Spn, Transition
+from PySPN.loggers import MarkingLogger, EventLogLogger
 
 class SpnStub(dict, Spn):
     current_time = 0
@@ -54,3 +56,21 @@ def test_MarkingLogger():
             'p1': [ 1, 1, 0 ],
             'p2': [ 2, 3, 3 ]
         }))
+
+def test_EventLogLogger_fn_as_str():
+    spn = SpnStub({'p1':1,'p2':2})
+    t1 = TransitionStub("t1")
+
+    (fileobj,fn) = tempfile.mkstemp()
+    logger = EventLogLogger(fn)
+    logger.after_firing(spn, 0.0, t1, (1, []))
+    logger.close()
+
+    with open(fileobj, 'rt') as f:
+        lines = f.readlines()
+
+    assert lines[0] == "Time_Stamp,ID,Event\n"
+    assert lines[1] == "0,1,t1\n"
+
+
+    

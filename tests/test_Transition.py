@@ -7,30 +7,34 @@ def test_source():
     t1 = Transition("source")
     
     t1.register_outgoing(p1)
-    t1.fire_transition()
+    t = t1.fire_transition()
     assert t1.n_fired == 1
     assert p1.tokens == 3
     assert p1.token_count() == 3
+    assert t == (1, list())
 
-    t1.fire_transition()
+    t = t1.fire_transition()
     assert t1.n_fired == 2
     assert p1.tokens == 4
     assert p1.token_count() == 4
+    assert t == (1, list())
 
 def test_sink():
     p1 = Place("p1", tokens = 2)
     t1 = Transition("sink")
 
     t1.register_incoming(p1)
-    t1.fire_transition()
+    t = t1.fire_transition()
     assert t1.n_fired == 1
     assert p1.tokens == 1
     assert p1.token_count() == 1
+    assert t == (1, list())
 
-    t1.fire_transition()
+    t = t1.fire_transition()
     assert t1.n_fired == 2
     assert p1.tokens == 0
     assert p1.token_count() == 0
+    assert t == (1, list())
 
     assert not t1.is_enabled()
     with pytest.raises(ValueError) as ex_info:
@@ -47,32 +51,33 @@ def test_move_token_object():
 
     t1.register_incoming(p1)
     t1.register_outgoing(p2)
-    t1.fire_transition()
+    t = t1.fire_transition()
     assert t1.n_fired == 1
     assert p1.token_count() == 0
     assert p2.token_count() == 1
     assert p2.tokens[0] is token
+    assert t == (1, [ token ])
 
 # Test hazards and firing rate
 def test_hazard_and_firing_rate_one():
     t = Transition("", weight=1.0, firing_rate=1.0)
     assert t.hazard() == 1.0
-    assert t.firing_rate(h=0,rng=None) == 1.0
+    assert t.firing_rate(h=0,rng=None,spn=None) == 1.0
 
 def test_hazard_and_firing_rate_halfish():
     t = Transition("", weight=.4, firing_rate=2.0)
     assert t.hazard() == 0.8
-    assert t.firing_rate(h=0,rng=None) == 0.5
+    assert t.firing_rate(h=0,rng=None,spn=None) == 0.5
 
 def test_hazard_and_firing_rate_triple():
     t = Transition("", weight=1.2, firing_rate=0.8)
     assert t.hazard() == 0.96
-    assert t.firing_rate(h=0,rng=None) == 1.25
+    assert t.firing_rate(h=0,rng=None,spn=None) == 1.25
 
 def test_hazard_and_firing_instantaneous():
     t = Transition("", weight=1.0, firing_rate=float("inf"))
     assert t.hazard() == float("inf")
-    assert t.firing_rate(h=0,rng=None) == 0.0
+    assert t.firing_rate(h=0,rng=None,spn=None) == 0.0
 
 
 

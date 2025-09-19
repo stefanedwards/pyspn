@@ -1,8 +1,7 @@
 from __future__ import annotations
-from typing import List, Dict
+from typing import List, Dict, Tuple, TextIO
 import numpy as np
 import pandas as pd
-
 from . import Transition, Spn
 
 class BaseLogger(object):
@@ -42,7 +41,7 @@ class BaseLogger(object):
         """
         pass
 
-    def before_firing(self, spn: Spn, delta_t: float, transition: Transition):
+    def after_firing(self, spn: Spn, delta_t: float, transition: Transition, tokens: Tuple[int, List]):
         """
         Called immediately after firing the selected transition.
 
@@ -51,6 +50,7 @@ class BaseLogger(object):
             delta_t: The timestep taken, relative to previous.
               Note, the model's current time is available through `spn`.
             transition: The transition that fired.
+            tokens: Tuple returned from Transition.fire_transition.
         """
         pass
 
@@ -82,4 +82,48 @@ class MarkingLogger(BaseLogger):
         M.insert(0, "timestamp", self.ts, allow_duplicates=True)
         M.insert(1, "transition", self.firings, allow_duplicates=True)
         return M
+
+# From V1 --------------------
+
+class EventLogLogger(BaseLogger):
+    """
+    Writes an event log to a connection (e.g., a file) which details which tokens
+    passed through a transition when it fired.
+    """
+
+    def __init__(self, fn: str | TextIO, writer_args: Dict = None, **kwargs):
+        """
+        Args:
+            writer_args: Dictionary of arguments to pass on to csv.writer.
+        """
+        import csv
+
+        if isinstance(fn, str):
+            if not 'newline' in kwargs:
+                kwargs['newline'] = ""
+            self.fn = open(fn, "wt", **kwargs)
+        else:
+            self.fn = fn
+
+        try:
+            self.fn.writerow(["Time_Stamp","ID","Event"])
+        except AttributeError:
+            # Not a csv writer, do something else
+            if writer_args is None:
+                writer_args = { }
+            fn = csv.writer(self.fn, **writer_args)
+            fn.writerow(["Time_Stamp","ID","Event"])
+
+        self.writer = fn        
+
+    def after_firing(self, spn: Spn, delta_t: float, transition: Transition, tokens: Tuple[int, List]):
+        n_tokens = tokens[0]
+        token_list = tokens[1]
+        if n_tokens > 0:
+            self.writer.writerow([round(spn.current_time, 2), n_tokens, transition.id])
+        for token in token_list:
+            self.writer.writerow([round(spn.current_time, 2), str(token), transition.id])
+    
+    def close(self):
+        self.fn.close()
 
