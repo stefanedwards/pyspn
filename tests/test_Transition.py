@@ -60,32 +60,31 @@ def test_move_token_object():
 
 # Test hazards and firing rate
 def test_hazard_and_firing_rate_one():
-    t = Transition("", weight=1.0, firing_rate=1.0)
+    t = Transition("", weight=1.0, rate=1.0)
     assert t.hazard() == 1.0
-    assert t.firing_rate(h=0,rng=None,spn=None) == 1.0
+    assert t.rate(spn=None) == 1.0
 
 def test_hazard_and_firing_rate_halfish():
-    t = Transition("", weight=.4, firing_rate=2.0)
+    t = Transition("", weight=.4, rate=2.0)
     assert t.hazard() == 0.8
-    assert t.firing_rate(h=0,rng=None,spn=None) == 0.5
+    assert t.rate(spn=None) == 2.0
 
 def test_hazard_and_firing_rate_triple():
-    t = Transition("", weight=1.2, firing_rate=0.8)
+    t = Transition("", weight=1.2, rate=0.8)
     assert t.hazard() == 0.96
-    assert t.firing_rate(h=0,rng=None,spn=None) == 1.25
+    assert t.rate(spn=None) == 0.8
 
 def test_hazard_and_firing_instantaneous():
-    t = Transition("", weight=1.0, firing_rate=float("inf"))
+    t = Transition("", weight=1.0, rate=float("inf"))
     assert t.hazard() == float("inf")
-    assert t.firing_rate(h=0,rng=None,spn=None) == 0.0
-
+    assert t.rate(spn=None) == float("inf")
 
 
 # Test settings guard wrapper function ---===================================---
 def call_guard_function(t):
     return t._guard_function(spn='SPN',t='T')
 
-def test_gf_none():
+def test_guard_function_none():
     t = Transition('')
     def xx(t):
         return t
@@ -94,7 +93,7 @@ def test_gf_none():
     t.set_guard_function(None)
     assert call_guard_function(t)
 
-def test_gf_empty():
+def test_guard_function_empty():
     t = Transition('')
     s = "Hello, friend"
     def xx():
@@ -104,7 +103,7 @@ def test_gf_empty():
     s = "new global value"
     assert call_guard_function(t) == s
 
-def test_gf_both():
+def test_guard_function_both():
     t = Transition('')
     def xx(t,spn):
         return (spn,t)
@@ -116,21 +115,21 @@ def test_gf_both():
     t.set_guard_function(xx)
     assert call_guard_function(t) == ('SPN','T',"NEW!")
 
-def test_gf_t():
+def test_guard_function_t():
     t = Transition('')
     def xx(t):
         return ("A", t)
     t.set_guard_function(xx)
     assert call_guard_function(t) == ('A','T')
 
-def test_gf_spn():
+def test_guard_function_spn():
     t = Transition('')
     def xx(spn):
         return ("A", spn)
     t.set_guard_function(xx)
     assert call_guard_function(t) == ('A','SPN')
 
-def test_gf_superfluous():
+def test_guard_function_superfluous():
     t = Transition('')
     def xx(t, woops):
         return ("A", t)

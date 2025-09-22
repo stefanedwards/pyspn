@@ -6,6 +6,7 @@ from types import NoneType
 import numpy as np
 
 from . import Transition, Spn
+from .TransitionsDists import StochasticTransition
 from .loggers import BaseLogger
 
 class SimulationAlgortihm(object):
@@ -101,7 +102,7 @@ class Gillespies(SimulationAlgortihm):
 
 
 
-class StochasticDelayDistributions(SimulationAlgortihm):
+class RaceExecution(SimulationAlgortihm):
     """
     Simulates a Stochastic Petri net using the ?? algorithm described in 
     Rogge-Solti1, van der Aalst, and Weske.
@@ -115,9 +116,23 @@ class StochasticDelayDistributions(SimulationAlgortihm):
     def __init__(self, loggers: BaseLogger |Iterable[BaseLogger] | NoneType = None):
         super().__init__(loggers)
 
-    def next(self, spn: Spn, fire: bool = True) -> Tuple[float, Transition]:
-        transitions: List[Transition] = [t for t in spn.transitions.values() if t.is_enabled(spn)]
-        firings: List[float] = [t.firing_rate(rng = spn.Rng, spn = spn) for t in transitions]
+    def _transition_firing_delay(self, t: StochasticTransition, spn: Spn):
+        try:
+            return t.firing_delay(rng = spn.Rng, spn = spn)
+        except AttributeError:
+            return 1.0/t.rate(spn=spn)
+        
+    def _execute_race_policy(self, t: StochasticTransition, spn: Spn, delta_t: float):
+        try:
+            t.execute_race_policy(spn=spn, delta_t=delta_t)
+        except AttributeError:
+            pass
+    
+
+    def next(self, spn: Spn, fire: bool = True, transitions: List[Transition] | NoneType = None) -> Tuple[float, Transition]:
+        if transitions is None:
+            transitions: List[Transition] = [t for t in spn.transitions.values() if t.is_enabled(spn)]
+        firings: List[float] = [self._transition_firing_delay(t, spn=spn) for t in transitions]
         instantaneous: List[bool] = [np.isclose(f, 0) for f in firings]
         if any(instantaneous):
             h = [t.weight for t in compress(transitions, instantaneous)]
@@ -132,3 +147,28 @@ class StochasticDelayDistributions(SimulationAlgortihm):
 
         return next
     
+    def simulate(self, spn: Spn, duration: float | int):
+        """
+        Runs a simulations.
+        """
+        starting_time = spn.current_time
+        for logger in self.loggers:
+            _ = logger.before_start(spn)
+
+        while spn.current_time < (starting_time + duration):
+            try:
+                transitions: List[StochasticTransition] = [t for t in spn.transitions.values() if t.is_enabled(spn)]
+                (timestep, transition) = self.next(spn, fire=False, transitions=transitions)
+                for logger in self.loggers:
+                    _ = logger.before_firing(spn, delta_t=timestep, transition=transition)
+                tokens = transition.fire_transition(spn)
+                for t in transitions:
+                    self._execute_race_policy(t, spn=spn, delta_t=timestep)
+
+                for logger in self.loggers:
+                    _ = logger.after_firing(spn, delta_t=timestep, transition=transition, tokens=tokens)
+            except StopIteration:
+                break
+            spn.current_time += timestep
+            for logger in self.loggers:
+                _ = logger.after_next(spn, timestep, transition)

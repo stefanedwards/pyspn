@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections.abc import Callable
+from numbers import Number
 import inspect
 from typing import List, Dict, Tuple, Any
 from types import NoneType
@@ -11,12 +12,12 @@ class Arc(object):
     
     Forms basis for all arcs between places and transitions.
     """
-    def __init__(self, multiplicity: int = 1):
+    def __init__(self, multiplicity: Number = 1):
         """
         Initializes basic Arc object.
 
         Args:
-            multiplicity (int): Number of tokens at place to move / require.
+            multiplicity (Number): Number of tokens at place to move / require.
         """
         self.multiplicity = multiplicity
     
@@ -30,9 +31,10 @@ class Arc(object):
         """
         Returns True if `place` has tokens required by `transition`.
         
-        :param place A Place object representing the attached Place.
-        :param transition The other end of the arc.
-        :param spn The local SPN network, with all its states, tokens, etc.
+        Args:
+            place A Place object representing the attached Place.
+            transition The other end of the arc.
+            spn The local SPN network, with all its states, tokens, etc.
         """
         return self.multiplicity <= place.token_count()
     
@@ -85,7 +87,7 @@ class InhibitoryArc(Arc):
 class Place(object):
     """A Place-node object."""
 
-    tokens: int | List = 0
+    tokens: Number | List = 0
 
     id: str
     label: str
@@ -93,7 +95,7 @@ class Place(object):
     def __init__(self,
                  id: str,
                  label: str | NoneType = None,
-                 tokens: int | List = 0):
+                 tokens: Number | List = 0):
         self.id = id
         self.label = label or id
         self.tokens = tokens
@@ -101,19 +103,19 @@ class Place(object):
     def __repr__(self):
         return f"{type(self).__name__}({self.label})"
     
-    def token_count(self):
-        if isinstance(self.tokens, int):
+    def token_count(self) -> Number:
+        if isinstance(self.tokens, Number):
             return self.tokens
         return len(self.tokens)
     
-    def push_tokens(self, new_tokens: int | List) -> NoneType:
-        if isinstance(self.tokens, int):
-            if not isinstance(new_tokens, int):
+    def push_tokens(self, new_tokens: Number | List) -> NoneType:
+        if isinstance(self.tokens, Number):
+            if not isinstance(new_tokens, Number):
                 raise ValueError(f"Trying to push token-objects onto a count-type place, P({self.label}).")
             self.tokens += new_tokens
         
         else:
-            if isinstance(new_tokens, int):
+            if isinstance(new_tokens, Number):
                 raise ValueError(f"Trying to push token-counts onto an object container-type place, P({self.label}).")
             self.tokens.extend(new_tokens)
 
@@ -137,7 +139,7 @@ class Place(object):
             #TODO: What to do, if we attempt to pop more tokens than at place?
             raise ValueError(f"Requested more tokens from P({self.id}) than currently holding ({self.token_count()}).")
         
-        if isinstance(self.tokens, int):
+        if isinstance(self.tokens, Number):
             self.tokens -= n
             return
         
@@ -163,13 +165,13 @@ class Transition(object):
 
     _is_enabled: bool = True
     _guard_function: Callable[[Transition, Spn], bool] | NoneType = lambda t, spn: True # type: ignore
-    _firing_rate: float 
+    _rate: float 
     
     def __init__(self, 
                  id: str, 
                  label: None | str = None,
                  weight: float = 1.0,
-                 firing_rate: float = 1.0,
+                 rate: float = 1.0,
                  check_incoming: bool = True):
         """
         Initializes a base Transition object.
@@ -182,7 +184,7 @@ class Transition(object):
             label (str): An alternate label for displaying; defaults to `id`.
             weight (float): A proportional weight for increasing the chance
                 of the transition's firing.
-            firing_rate (float): The rate of firing. Stepsize is `1/firing_rate`.
+            rate (float): The rate of firing. Stepsize is `1/firing_rate`.
                 For instantaneous firing, set to `float('inf')`.
             check_incoming (bool): When True (default), checks that all incoming
                 places has tokens required for this transition.
@@ -190,7 +192,7 @@ class Transition(object):
         self.id = str(id)
         self.label = str(label) if label else self.id        
         self.weight = float(weight)
-        self._firing_rate = float(firing_rate)
+        self._rate = float(rate)
         self.check_incoming = bool(check_incoming)
 
         self.incoming_arcs = { }
@@ -205,15 +207,13 @@ class Transition(object):
         """
         Calculates the hazard of this transition firing, given the current state.
         """
-        return self.weight*self._firing_rate
+        return self.weight * self._rate
         
-    def firing_rate(self, h: float, rng: np.random._generator.Generator, spn: Spn) -> float:
+    def rate(self, spn: Spn | NoneType = None) -> float:
         """
-        Transition's firing rate, as a function of the sum of hazards.
-        Returns delta-t, the time to the transition happens, respective to the 
-        SPN's current time.
+        The expected firing rate of the transition, given the current network.
         """
-        return 1/self._firing_rate
+        return self._rate
     
     def __repr__(self):
         return f"{type(self).__name__}({self.label})"
@@ -340,7 +340,7 @@ class Transition(object):
         i = 0
         for p,oarc in self.outgoing_arcs.items():
             j = i + oarc.multiplicity
-            if isinstance(p.tokens, int):
+            if isinstance(p.tokens, Number):
                 p.push_tokens(oarc.multiplicity)
             elif j > len(tokens_list):
                 raise NotImplementedError(f"Generating token-objects is currently not implemented. T({self.id})")

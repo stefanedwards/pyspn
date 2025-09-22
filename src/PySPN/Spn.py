@@ -3,6 +3,7 @@ from typing import List, Dict, Generator, Tuple
 from types import NoneType
 from datetime import datetime, time, timedelta
 from itertools import compress
+from numbers import Number
 import numpy as np
 import pandas as pd
 import warnings
@@ -73,7 +74,7 @@ class Spn(object):
                     if isinstance(args[i+j], Place):
                         p2: Place = args[i+j]
                         raise ValueError(f"Attempting to add a place-arc-place pathway: P({p.id}) -- P({p2.id})")
-                    if isinstance(args[i+j], int):
+                    if isinstance(args[i+j], Number):
                         a = Arc(int(args[i+j]))
                         continue
                     if isinstance(args[i+j], Arc):
