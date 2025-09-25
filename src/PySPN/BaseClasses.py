@@ -1,10 +1,22 @@
 from __future__ import annotations
 from collections.abc import Callable
-from numbers import Number
 import inspect
 from typing import List, Dict, Tuple, Any
 from types import NoneType
+import warnings
 import numpy as np
+
+def is_number(x) -> bool:
+    return isinstance(x, int) or isinstance(x, float)
+
+class Token(object):
+    """
+    Base class for tokens
+    """
+    def __init__(self, id):
+        self.id = id
+    def __repr__(self):
+        return f"{type(self).__name__}({self.id})"
 
 class Arc(object):
     """
@@ -12,7 +24,7 @@ class Arc(object):
     
     Forms basis for all arcs between places and transitions.
     """
-    def __init__(self, multiplicity: Number = 1):
+    def __init__(self, multiplicity: int | float = 1):
         """
         Initializes basic Arc object.
 
@@ -57,6 +69,9 @@ class InhibitoryArc(Arc):
             raise ValueError("`comp` must be a valid comparison")
         self.comp = comp
 
+    def __repr__(self):
+        return f"{type(self).__name__}({self.comp} {self.multiplicity})"
+
     def enables_transition(self,
                            place: Place, 
                            transition: Transition,
@@ -87,7 +102,7 @@ class InhibitoryArc(Arc):
 class Place(object):
     """A Place-node object."""
 
-    tokens: Number | List = 0
+    tokens: int | float | List = 0
 
     id: str
     label: str
@@ -95,32 +110,34 @@ class Place(object):
     def __init__(self,
                  id: str,
                  label: str | NoneType = None,
-                 tokens: Number | List = 0):
+                 tokens: int | float | List = 0):
         self.id = id
         self.label = label or id
         self.tokens = tokens
 
     def __repr__(self):
-        return f"{type(self).__name__}({self.label})"
+        if self.label == self.id:
+            return f"{type(self).__name__}({self.id})"
+        return f"{type(self).__name__}({self.id}: {self.label})"
     
-    def token_count(self) -> Number:
-        if isinstance(self.tokens, Number):
-            return self.tokens
-        return len(self.tokens)
+    def token_count(self) -> int | float:
+        if is_number(self.tokens):
+            return self.tokens  # pyright: ignore[reportReturnType]
+        return len(self.tokens) # pyright: ignore[reportArgumentType]
     
-    def push_tokens(self, new_tokens: Number | List) -> NoneType:
-        if isinstance(self.tokens, Number):
-            if not isinstance(new_tokens, Number):
-                raise ValueError(f"Trying to push token-objects onto a count-type place, P({self.label}).")
-            self.tokens += new_tokens
+    def push_tokens(self, new_tokens: int | float | List) -> NoneType:
+        if is_number(self.tokens):
+            if not is_number(new_tokens):
+                raise TypeError(f"Trying to push token-objects onto a count-type place, P({self.label}).")
+            self.tokens += new_tokens # pyright: ignore[reportOperatorIssue]
         
         else:
-            if isinstance(new_tokens, Number):
-                raise ValueError(f"Trying to push token-counts onto an object container-type place, P({self.label}).")
-            self.tokens.extend(new_tokens)
+            if is_number(new_tokens):
+                raise TypeError(f"Trying to push token-counts onto an object container-type place, P({self.label}).")
+            self.tokens.extend(new_tokens) # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
 
     
-    def pop_tokens(self, n: int = 1) -> List | NoneType:
+    def pop_tokens(self, n: int | float = 1) -> List | NoneType:
         """
         Pop tokens from the place.
 
@@ -139,11 +156,11 @@ class Place(object):
             #TODO: What to do, if we attempt to pop more tokens than at place?
             raise ValueError(f"Requested more tokens from P({self.id}) than currently holding ({self.token_count()}).")
         
-        if isinstance(self.tokens, Number):
-            self.tokens -= n
+        if is_number(self.tokens):
+            self.tokens -= n # pyright: ignore[reportOperatorIssue]
             return
         
-        return [self.tokens.pop(0) for x in range(n)]
+        return [self.tokens.pop(0) for x in range(int(n))] # pyright: ignore[reportAttributeAccessIssue]
 
 
 class Transition(object):
@@ -164,7 +181,7 @@ class Transition(object):
     check_incoming: bool
 
     _is_enabled: bool = True
-    _guard_function: Callable[[Transition, Spn], bool] | NoneType = lambda t, spn: True # type: ignore
+    _guard_function: Callable[[Transition, Spn], bool] = lambda t, spn: True # type: ignore
     _rate: float 
     
     def __init__(self, 
@@ -209,7 +226,7 @@ class Transition(object):
         """
         return self.weight * self._rate
         
-    def rate(self, spn: Spn | NoneType = None) -> float:
+    def rate(self, spn: Spn | NoneType = None) -> float: # type: ignore
         """
         The expected firing rate of the transition, given the current network.
         """
@@ -217,6 +234,11 @@ class Transition(object):
     
     def __repr__(self):
         return f"{type(self).__name__}({self.label})"
+    
+    def node_label(self):
+        if self.weight == 1.0:
+            return self.label
+        return self.label + "\n" + str(self.weight)
 
     def enable(self) -> Transition:
         """
@@ -272,7 +294,7 @@ class Transition(object):
         if self._is_enabled == False:
             return False
         
-        if not self._guard_function(spn):
+        if not self._guard_function(spn): # pyright: ignore[reportCallIssue]
             return False
 
         if self.check_incoming:
@@ -291,7 +313,7 @@ class Transition(object):
             self.register_conditional(place = place, arc = arc)
             return self
         if place in self.incoming_arcs.keys():
-            raise UserWarning(f"Replacing arc from P({place.id}) to T({self.id}).")
+            warnings.warn(f"Replacing arc from P({place.id}) to T({self.id}).")
         self.incoming_arcs[place] = arc
         return self
     
@@ -299,7 +321,7 @@ class Transition(object):
         if arc is None:
             arc = Arc()
         if place.id in (x.id for x in self.outgoing_arcs.keys()):
-            raise UserWarning(f"Replacing arc from T({self.id}) to P({place.id}).")
+            warnings.warn(f"Replacing arc from T({self.id}) to P({place.id}).")
         self.outgoing_arcs[place] = arc
         return self
     
@@ -307,12 +329,12 @@ class Transition(object):
         if arc is None:
             arc = InhibitoryArc()
         if place.id in (x.id for x in self.conditional_arcs.keys()):
-            raise UserWarning(f"Replacing conditional arc from P({place.id}) to T({self.id}).")
+            warnings.warn(f"Replacing conditional arc from P({place.id}) to T({self.id}).")
         self.conditional_arcs[place] = arc
         return self
     
 
-    def fire_transition(self, spn: Spn | NoneType = None) -> Tuple[int, List]: # type: ignore
+    def fire_transition(self, spn: Spn | NoneType = None) -> Tuple[int | float, List]: # type: ignore
         """
         Forces a transition to fire, collecting tokens from incoming arcs and positioning 
         them along outgoing arcs.
@@ -326,7 +348,7 @@ class Transition(object):
               list of token-objects.
         """
         ## Collect incoming tokens
-        tokens_int = 0
+        tokens_int: int | float = 0
         tokens_list = [ ]
 
         for p,iarc in self.incoming_arcs.items():
@@ -340,7 +362,7 @@ class Transition(object):
         i = 0
         for p,oarc in self.outgoing_arcs.items():
             j = i + oarc.multiplicity
-            if isinstance(p.tokens, Number):
+            if is_number(p.tokens):
                 p.push_tokens(oarc.multiplicity)
             elif j > len(tokens_list):
                 raise NotImplementedError(f"Generating token-objects is currently not implemented. T({self.id})")

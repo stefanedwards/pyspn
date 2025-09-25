@@ -1,5 +1,5 @@
 from __future__ import annotations
-from . import Spn, Place, Transition, InhibitoryArc
+from . import Spn, Place, Transition, InhibitoryArc, ExponentialTransition
 
 
 
@@ -8,9 +8,9 @@ def OneServer() -> Spn:
     spn = Spn()
     p1 = Place("Queue")
     p2 = Place("Server")
-    t1 = Transition("Arrive", rate=1.0)
+    t1 = ExponentialTransition("Arrive", 1)
     t2 = Transition("Approach", rate=float('inf'))
-    t3 = Transition("Service", rate = 1.0/1.1)
+    t3 = ExponentialTransition("Service", 1.0/1.1)
     spn.add(t1,p1,t2,p2,t3)
     spn.add(p2,InhibitoryArc(),t2)
 

@@ -34,7 +34,7 @@ class SimulationAlgortihm(object):
         """
         pass
 
-    def next(self, spn: Spn) -> Tuple[float, Transition]:
+    def next(self, spn: Spn, fire: bool = True) -> Tuple[float, Transition]:
         """
         Performs next step of the simulation.
 
