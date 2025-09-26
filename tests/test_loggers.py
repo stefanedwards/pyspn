@@ -34,7 +34,7 @@ def test_MarkingLogger():
     delta_t1 = 2.33
     spn.current_time += delta_t1
     spn['p2'] = 3
-    ml.after_next(spn, delta_t=delta_t1, transition=t1)
+    ml.after_firing(spn, delta_t=delta_t1, transition=t1, tokens=None)
 
     assert_frame_equal(ml.get_marking(),
         pd.DataFrame({
@@ -47,7 +47,7 @@ def test_MarkingLogger():
     delta_t2 = 1/2.0
     spn.current_time += delta_t2
     spn['p1'] = 0
-    ml.after_next(spn, delta_t=delta_t2, transition=t2)
+    ml.after_firing(spn, delta_t=delta_t2, transition=t2, tokens=None)
 
     assert_frame_equal(ml.get_marking(),
         pd.DataFrame({

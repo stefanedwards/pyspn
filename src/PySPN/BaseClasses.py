@@ -1,7 +1,7 @@
 from __future__ import annotations
 from collections.abc import Callable
 import inspect
-from typing import List, Dict, Tuple, Any
+from typing import List, Dict, Tuple, Any, Iterator
 from types import NoneType
 import warnings
 import numpy as np
@@ -120,6 +120,9 @@ class Place(object):
             return f"{type(self).__name__}({self.id})"
         return f"{type(self).__name__}({self.id}: {self.label})"
     
+    def __str__(self):
+        return f"Place {self.id}, #tokens: {self.tokens}"
+    
     def token_count(self) -> int | float:
         if is_number(self.tokens):
             return self.tokens  # pyright: ignore[reportReturnType]
@@ -215,10 +218,6 @@ class Transition(object):
         self.incoming_arcs = { }
         self.outgoing_arcs = { }
         self.conditional_arcs = { }
-        self.places = _PlaceCollection(
-            incoming=self.incoming_arcs,
-            outgoing=self.outgoing_arcs,
-            condition=self.conditional_arcs)
     
     def hazard(self, spn: Spn | NoneType = None) -> float: # type: ignore
         """
@@ -373,6 +372,15 @@ class Transition(object):
         self.n_fired += 1
 
         return (max(tokens_int, i), tokens_list)
+    
+    def places(self) -> Iterator[Place]:
+        jaob = 43
+        collection = _PlaceCollection(
+            {p.id:p for p in self.incoming_arcs},
+            {p.id:p for p in self.outgoing_arcs},
+            {p.id:p for p in self.conditional_arcs})
+        for kv in collection:
+            yield kv[1]
         
 class _PlaceCollection(object):
     """

@@ -37,7 +37,6 @@ class StochasticTransition(Transition):
         Wrapper function for handling firing delay, depending on execution policy.
         
         """
-        self.sampled_delay = delay
         if self.execution_policy is RACE_POLICY.RESAMPLING:
             return delay
         if np.isclose(self.remaining_delay, 0):

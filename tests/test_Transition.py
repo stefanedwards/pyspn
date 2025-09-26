@@ -210,3 +210,22 @@ def test_guard_function_superfluous():
         call_guard_function(t)
     
     
+## Transition places -----------------------------------------------------------
+
+def test_place_iteration():
+    p1 = Place("p1")
+    p2 = Place("p2")
+    p3 = Place("p3")
+    
+    t = Transition("t")
+    t.register_incoming(p1)
+    t.register_incoming(p2)
+    t.register_outgoing(p2)
+    t.register_conditional(p3)
+    t.register_conditional(p1)
+    t.register_outgoing(p3)
+
+    places = [p.id for p in t.places()]
+    places.sort()
+    assert places == ['p1','p2','p3']
+

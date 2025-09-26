@@ -56,14 +56,11 @@ class SimulationAlgortihm(object):
                 for logger in self.loggers:
                     _ = logger.before_firing(spn, delta_t=timestep, transition=transition)
                 tokens = transition.fire_transition(spn)
+                spn.current_time += timestep
                 for logger in self.loggers:
                     _ = logger.after_firing(spn, delta_t=timestep, transition=transition, tokens=tokens)
             except StopIteration:
                 break
-            spn.current_time += timestep
-            for logger in self.loggers:
-                _ = logger.after_next(spn, timestep, transition)
-
 
 
 class Gillespies(SimulationAlgortihm):
@@ -165,10 +162,8 @@ class RaceExecution(SimulationAlgortihm):
                 for t in transitions:
                     self._execute_race_policy(t, spn=spn, delta_t=timestep)
 
+                spn.current_time += timestep
                 for logger in self.loggers:
                     _ = logger.after_firing(spn, delta_t=timestep, transition=transition, tokens=tokens)
             except StopIteration:
                 break
-            spn.current_time += timestep
-            for logger in self.loggers:
-                _ = logger.after_next(spn, timestep, transition)
